@@ -36,3 +36,20 @@ Signup and login, PostgreSQL, other REST APIs and the evaluation script. There a
 
 ## AI usage
 The code and documents were written by Claude (Anthropic). The chat agent runs on Google Gemini.
+
+## Test logins
+None needed. Pick a diet and city on the page, or call `/api/eval/token`.
+
+## Feature status
+| Feature | Status |
+|---|---|
+| 8 MCP tools, per-user tokens, confirmation id | Working |
+| Diet, allergen, budget and closed-restaurant checks | Working, in code |
+| Chat agent with visible tool calls and live cart | Working, basic UI |
+| Signup, login, database | Not built |
+| Order tracking page, restaurant browsing | Not built |
+| Evaluation script | Not built |
+
+## AI usage log
+- 27 Dec 2026: Claude wrote the server, agent, chat page, tests and documents, and guided setup and deployment.
+- At run time the chat agent uses Google Gemini.

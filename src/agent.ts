@@ -10,8 +10,10 @@ const sessions = new Map<string, { history: any[]; pending?: any; asked?: boolea
 async function gemini(body: object) {
   let status = 0;
   for (const model of MODELS) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" }, body: JSON.stringify(body) });
+    let r: Response;
+    try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) }); }
+    catch (e) { console.error(model, e); status = 504; continue; }
     if (r.ok) return await r.json();
     status = r.status; console.error(model, status, await r.text());
   }

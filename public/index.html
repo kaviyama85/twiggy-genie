@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Twiggy Genie</title>
+<style>
+body{margin:0;font:15px system-ui,sans-serif;background:#FFF9F5;color:#172033}header{padding:12px 16px;background:#FF6B35;color:#fff;font-weight:700}
+main{display:flex;flex-wrap:wrap;gap:16px;max-width:960px;margin:auto;padding:16px}section,aside{background:#fff;border:1px solid #eee3dc;border-radius:14px;padding:14px}
+section{flex:2 1 420px}aside{flex:1 1 240px;align-self:start}#log{height:55vh;overflow:auto}p{white-space:pre-wrap;margin:8px 0}.me{text-align:right;color:#d94d18}.tool{color:#747B89;font-size:13px}
+input,select,button{font:inherit;padding:9px;border-radius:8px;border:1px solid #ddd}button{background:#FF6B35;color:#fff;border:0;cursor:pointer}form{display:flex;flex-wrap:wrap;gap:8px}#msg{flex:1}
+</style>
+<header>Twiggy Genie</header>
+<main><section>
+<form id="profile"><select name="diet"><option>veg</option><option>jain</option><option>eggetarian</option><option>nonveg</option></select>
+<select name="city"><option>Chennai</option><option>Bengaluru</option><option>Mumbai</option><option>Delhi</option><option>Hyderabad</option><option>Pune</option></select>
+<input name="allergens" placeholder="Allergies, e.g. peanut, dairy"><input name="budget" type="number" min="1" value="500" aria-label="Budget"><button>Start ordering</button></form>
+<div id="log"></div>
+<form id="chat" hidden><input id="msg" placeholder="Something spicy under ₹300" aria-label="Message"><button>Send</button></form>
+</section><aside><b>Live cart</b><div id="cart"><p>Empty</p></div><button id="yes" hidden>Confirm order</button></aside></main>
+<script>
+const $=id=>document.getElementById(id);let token,busy=false;
+function say(text,cls){const p=document.createElement("p");p.textContent=text;p.className=cls||"";$("log").append(p);$("log").scrollTop=1e9}
+$("profile").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);
+const r=await fetch("/api/eval/token",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({diet:f.get("diet"),city:f.get("city"),allergens:f.get("allergens").split(",").map(x=>x.trim()).filter(Boolean),budget:+f.get("budget")||undefined})});
+if(!r.ok)return say("Could not start. Check the form.");token=(await r.json()).token;e.target.hidden=true;$("chat").hidden=false;say("Hey! What would you like to eat today?")};
+function cart(c){const b=$("cart");b.textContent="";const add=t=>{const p=document.createElement("p");p.textContent=t;b.append(p)};
+if(!c||!c.items.length)return add("Empty");add(c.restaurant);c.items.forEach(i=>add(i.quantity+" × "+i.name+"  ₹"+i.price*i.quantity));
+add("Delivery ₹"+c.delivery_fee+" · Tax ₹"+c.tax);add("Total ₹"+c.total+" · "+c.eta_minutes+" min")}
+async function send(message){if(busy||!message)return;busy=true;say(message,"me");$("yes").hidden=true;
+try{const r=await fetch("/api/chat",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({message})});
+if(!r.ok)throw Error("Session expired. Refresh the page.");
+const rd=r.body.getReader(),dec=new TextDecoder();let buf="";
+for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const lines=buf.split("\n");buf=lines.pop();
+for(const l of lines){const e=JSON.parse(l);if(e.type==="tool")say("⚙ "+e.name,"tool");else{say(e.text);if(e.type==="reply"){cart(e.cart);$("yes").hidden=!e.confirm}}}}}
+catch(err){say(err.message)}busy=false}
+$("chat").onsubmit=e=>{e.preventDefault();const m=$("msg").value.trim();$("msg").value="";send(m)};
+$("yes").onclick=()=>send("yes");
+</script>

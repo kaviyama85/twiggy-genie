@@ -3,6 +3,7 @@ import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import * as c from "./core.ts";
+import { chat } from "./agent.ts";
 
 c.loadFiles(process.env.DATA_DIR ?? "dataset");
 const app = express(); app.use(express.json());
@@ -38,6 +39,17 @@ function build(u: any) {
   tool("cancel_order", "Cancel before preparation starts", { order_id: s }, orderOut, a => c.cancel(u, a.order_id));
   return server;
 }
+app.use(express.static("public"));
+app.post("/api/chat", async (req, res) => {
+  const token = req.headers.authorization?.replace(/^Bearer /i, "") ?? "";
+  const u = c.auth(token);
+  if (!u) return void res.status(401).json({ error: "Session expired" });
+  res.setHeader("content-type", "application/x-ndjson");
+  const emit = (e: object) => void res.write(JSON.stringify(e) + "\n");
+  try { await chat(token, build(u), String(req.body?.message ?? "").slice(0, 1000), emit); }
+  catch (e: any) { emit({ type: "error", text: e.message }); }
+  res.end();
+});
 app.all("/mcp", async (req, res) => {
   const u = c.auth(req.headers.authorization?.replace(/^Bearer /i, "") ?? "");
   if (!u) return void res.status(401).json({ error: "Invalid bearer token" });
